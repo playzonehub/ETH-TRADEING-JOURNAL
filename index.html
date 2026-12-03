@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d19">
+<title>ETH PULSE | Trading Journal</title>
+<style>
+:root{--bg:#080d19;--panel:#111a2b;--panel2:#18243a;--line:#293750;--text:#edf3ff;--muted:#9aabc5;--gold:#f5c542;--green:#22c55e;--red:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Arial,sans-serif}
+header{padding:18px 16px;background:#0d1525;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.header-row{max-width:1000px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-weight:900;letter-spacing:1.5px;color:var(--gold);font-size:21px}
+.sub,.muted{color:var(--muted)}
+.sub{font-size:12px}
+main{max-width:1000px;margin:auto;padding:16px 14px 90px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 0;position:sticky;top:67px;background:var(--bg);z-index:4}
+nav button,.btn{border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;background:var(--panel2);color:var(--text);white-space:nowrap}
+nav button.active,.primary{background:var(--gold);color:#151515}
+.page{display:none}.page.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+h2{font-size:19px;margin-top:0}
+.grid,.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--panel2);padding:13px;border-radius:10px}
+.stat small{display:block;color:var(--muted)}
+.stat strong{font-size:22px}
+label{display:block;color:var(--muted);font-size:13px;margin:10px 0 5px}
+input,select{width:100%;background:#0b1322;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:15px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn.secondary{background:#293750;color:var(--text)}
+.btn.danger{background:#7f1d1d;color:#fff}
+.session{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px;background:var(--panel2);border-radius:10px;margin:10px 0}
+.session strong{display:block}.session small{color:var(--muted)}
+.gold{color:var(--gold)}.green{color:var(--green)}.red{color:var(--red)}
+.note{font-size:12px;color:var(--muted);margin:10px 0 0}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.badge{font-size:11px;border-radius:20px;padding:4px 8px;background:#26344b;color:#cbd8ed}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:650px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.table-wrap{overflow:auto}
+.overlay{display:none;position:fixed;inset:0;background:#000b;z-index:20;align-items:center;justify-content:center;padding:18px}
+.overlay.show{display:flex}
+.modal{width:min(440px,100%);background:var(--panel);border:1px solid var(--gold);border-radius:15px;padding:20px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#263750;color:white;padding:11px 16px;border-radius:9px;display:none;z-index:30;max-width:90%;text-align:center}
+@media(max-width:600px){.stat strong{font-size:19px}.session{align-items:flex-start}.session .btn{padding:9px}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="header-row">
+<div>
+<div class="brand">⚡ ETH PULSE</div>
+<div class="sub">ETHUSD PERPETUAL · MANUAL TRADING JOURNAL</div>
+</div>
+<span class="badge">5 MIN · 9 EMA / 15 EMA</span>
+</div>
+</header>
+
+<main>
+<nav>
+<button class="active" data-page="home">Home</button>
+<button data-page="new">New Trade</button>
+<button data-page="alarm">Alarm</button>
+<button data-page="journal">Journal</button>
+<button data-page="settings">Settings</button>
+</nav>
+
+<section id="home" class="page active">
+<div class="card">
+<h2>Today's Overview</h2>
+<div class="grid">
+<div class="stat"><small>Trades Today</small><strong id="sTrades">0 / 3</strong></div>
+<div class="stat"><small>Net Points</small><strong id="sPoints">0</strong></div>
+<div class="stat"><small>Wins / Losses</small><strong id="sWL">0 / 0</strong></div>
+<div class="stat"><small>Net P&amp;L (USD)</small><strong id="sNet">$0.00</strong></div>
+</div>
+<p class="note">Daily target: +20 to +30 points · Maximum daily loss: -20 points.</p>
+</div>
+
+<div class="card">
+<h2>Active Trade</h2>
+<div id="activeTrade" class="empty">No active trade.</div>
+</div>
+
+<div class="card">
+<h2>Strategy Rules</h2>
+<p class="muted">9 EMA + 15 EMA crossover with pullback confirmation. Timeframe: 5 minutes.</p>
+<div id="ruleText"></div>
+</div>
+</section>
+
+<section id="new" class="page">
+<div class="card">
+<h2>Open New Trade</h2>
+<div class="form-grid">
+<div><label>Direction</label>
+<select id="direction"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select></div>
+<div><label>Quantity</label>
+<input id="quantity" type="number" min="0.001" step="0.001" value="1"></div>
+<div><label>Entry Price</label>
+<input id="entry" type="number" step="0.01" placeholder="3500"></div>
+<div><label>Stop Loss (points)</label>
+<input id="sl" type="number" step="0.1" value="5"></div>
+<div><label>Take Profit (points)</label>
+<input id="tp" type="number" step="0.1" value="10"></div>
+</div>
+<p class="note" id="suggestion"></p>
+<div class="actions">
+<button class="btn primary" id="openTrade">Open Trade</button>
+</div>
+<p class="note">P&amp;L estimate assumes quantity represents ETH units/contracts with a 1:1 multiplier. Verify your Delta contract specification.</p>
+</div>
+</section>
+
+<section id="alarm" class="page">
+<div class="card">
+<h2>⏰ Trading Session Phone Alarms</h2>
+<p class="muted">Click a button to open your Android Clock app. Confirm and save the alarm.</p>
+<div id="sessionAlarms"></div>
+<p class="note">A website cannot silently create alarms or guarantee ringing after the browser is closed. Each alarm must be confirmed in your Clock app.</p>
+</div>
+</section>
+
+<section id="journal" class="page">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<h2>Trade Journal</h2>
+<button class="btn secondary" id="exportCsv">Export CSV</button>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Points</th><th>Gross $</th><th>Fees $</th><th>Net $</th><th>Result</th></tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+<div id="historyEmpty" class="empty">No completed trades yet.</div>
+</div>
+</section>
+
+<section id="settings" class="page">
+<div class="card">
+<h2>Settings</h2>
+<label>Broker fee per unit per side (USD)</label>
+<input id="fee" type="number" min="0" step="0.0001">
+<p class="note">Round-trip fee = quantity × fee per unit per side × 2.</p>
+<label>Active trade reminder interval</label>
+<select id="reminderInterval">
+<option value="1">Every 1 minute</option>
+<option value="2">Every 2 minutes</option>
+<option value="5">Every 5 minutes</option>
+</select>
+<div class="actions">
+<button class="btn primary" id="saveSettings">Save Settings</button>
+<button class="btn secondary" id="notifyPermission">Enable Notifications</button>
+<button class="btn danger" id="resetDaily">Reset Daily Statistics</button>
+</div>
+</div>
+</section>
+</main>
+
+<div class="overlay" id="closeOverlay">
+<div class="modal">
+<h2>Close Active Trade</h2>
+<div id="closeSummary"></div>
+<label>Exit Price</label>
+<input id="exitPrice" type="number" step="0.01" placeholder="Enter exit price">
+<div class="actions">
+<button class="btn primary" id="confirmClose">Confirm Close</button>
+<button class="btn secondary" id="cancelClose">Cancel</button>
+</div>
+</div>
+</div>
+
+<div class="overlay" id="reminderOverlay">
+<div class="modal">
+<h2 class="gold">ETH PULSE Reminder</h2>
+<p>Active trade is still open. Review your position and manage risk.</p>
+<div class="actions">
+<button class="btn primary" id="dismissReminder">OK</button>
+</div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY="ethPulseAppV4";
+
+const SESSION_ALARMS=[
+{name:"Session 1",desc:"Morning Session",hour:9,minute:0},
+{name:"Session 2",desc:"Afternoon Session",hour:13,minute:30},
+{name:"Session 3",desc:"Evening Session",hour:19,minute:0},
+{name:"Session 4",desc:"Night Session",hour:22,minute:0}
+];
+
+const todayKey=()=>new Date().toISOString().slice(0,10);
+
+const defaultData=()=>({
+trades:[],
+active:null,
+settings:{feePerUnitSide:0.011,reminderInterval:1}
+});
+
+let data=loadData();
+let reminderTimer=null;
+let toastTimer=null;
+
+function loadData(){
+try{
+let old=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
+if(!old)old=JSON.parse(localStorage.getItem("ethPulseAppV3")||"null");
+if(old){
+let d={...defaultData(),...old};
+d.settings={...defaultData().settings,...(old.settings||{})};
+d.trades=Array.isArray(old.trades)?old.trades:[];
+return d;
+}
+}catch(e){}
+return defaultData();
+}
+
+function save(){
+localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+}
+
+function toast(msg){
+let el=document.getElementById("toast");
+el.textContent=msg;
+el.style.display="block";
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>el.style.display="none",2600);
+}
+
+function showPage(id){
+document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
+document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+if(id==="home")renderHome();
+if(id==="journal")renderHistory();
+if(id==="alarm")renderAlarms();
+}
+
+document.querySelectorAll("nav button").forEach(b=>{
+b.addEventListener("click",()=>showPage(b.dataset.page));
+});
+
+function tradesToday(){
+return data.trades.filter(t=>t.date===todayKey());
+}
+
+function pointsToday(){
+return tradesToday().reduce((s,t)=>s+Number(t.points||0),0);
+}
+
+function getWins(){
+return tradesToday().filter(t=>t.result==="WIN").length;
+}
+
+function getLosses(){
+return tradesToday().filter(t=>t.result==="LOSS").length;
+}
+
+function nextRules(){
+let n=tradesToday().length+1;
+if(n===1)return {sl:5,tp:10};
+let last=tradesToday().slice(-1)[0];
+if(!last)return {sl:5,tp:10};
+return last.result==="WIN"?{sl:10,tp:15}:{sl:5,tp:15};
+}
+
+function renderHome(){
+let todays=tradesToday();
+let pts=pointsToday();
+
+document.getElementById("sTrades").textContent=todays.length+" / 3";
+document.getElementById("sPoints").textContent=(pts>0?"+":"")+pts.toFixed(2);
+document.getElementById("sWL").textContent=getWins()+" / "+getLosses();
+
+let net=todays.reduce((s,t)=>s+Number(t.netUsd||0),0);
+let netEl=document.getElementById("sNet");
+netEl.textContent="$"+net.toFixed(2);
+netEl.className=net>=0?"green":"red";
+
+let r=nextRules();
+document.getElementById("ruleText").innerHTML=
+`<p>Next trade: <b>${r.sl} point SL</b> / <b>${r.tp} point TP</b></p>
+<p class="muted">Maximum 3 trades per day. Stop trading if daily loss reaches -20 points.</p>`;
+
+let box=document.getElementById("activeTrade");
+
+if(!data.active){
+box.className="empty";
+box.textContent="No active trade.";
+return;
+}
+
+let t=data.active;
+box.className="card";
+box.innerHTML=`
+<div style="display:flex;justify-content:space-between;gap:10px">
+<strong class="${t.direction==="LONG"?"green":"red"}">${t.direction} · ${t.quantity} qty</strong>
+<span class="badge">OPEN</span>
+</div>
+<p>Entry: <b>${Number(t.entry).toFixed(2)}</b> · SL: ${t.sl} pts · TP: ${t.tp} pts</p>
+<p class="muted">Opened ${new Date(t.openedAt).toLocaleString()}</p>
+<button class="btn primary" onclick="openCloseModal()">Close Trade</button>`;
+}
+
+function renderAlarms(){
+let root=document.getElementById("sessionAlarms");
+root.innerHTML=SESSION_ALARMS.map(a=>{
+let time=new Date(2000,0,1,a.hour,a.minute).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+return `
+<div class="session">
+<div>
+<strong>${a.name}</strong>
+<small>${a.desc}</small>
+<div class="gold"><b>${time}</b></div>
+</div>
+<button class="btn primary" onclick="setPhoneAlarm(${a.hour},${a.minute},'ETH PULSE ${a.name}')">Set Phone Alarm</button>
+</div>`;
+}).join("");
+}
+
+function setPhoneAlarm(hour,minute,message){
+if(!/Android/i.test(navigator.userAgent)){
+toast("Open ETH PULSE on your Android phone.");
+return;
+}
+
+const encodedMessage=encodeURIComponent(message);
+
+const uri=
+"intent:#Intent;"+
+"action=android.intent.action.SET_ALARM;"+
+"i.android.intent.extra.alarm.HOUR="+hour+";"+
+"i.android.intent.extra.alarm.MINUTES="+minute+";"+
+"S.android.intent.extra.alarm.MESSAGE="+encodedMessage+";"+
+"B.android.intent.extra.alarm.SKIP_UI=false;"+
+"end";
+
+window.location.href=uri;
+}
+
+function startTrade(){
+if(data.active){
+toast("Close your active trade first.");
+return;
+}
+
+if(tradesToday().length>=3){
+toast("Daily limit reached: maximum 3 trades.");
+return;
+}
+
+let direction=document.getElementById("direction").value;
+let quantity=Number(document.getElementById("quantity").value);
+let entry=Number(document.getElementById("entry").value);
+let sl=Number(document.getElementById("sl").value);
+let tp=Number(document.getElementById("tp").value);
+
+if(!Number.isFinite(quantity)||quantity<=0||
+!Number.isFinite(entry)||entry<=0||
+!Number.isFinite(sl)||sl<=0||
+!Number.isFinite(tp)||tp<=0){
+toast("Enter valid quantity, entry, SL and TP.");
+return;
+}
+
+data.active={
+id:Date.now(),
+date:todayKey(),
+direction,
+quantity,
+entry,
+sl,
+tp,
+openedAt:new Date().toISOString()
+};
+
+save();
+renderHome();
+showPage("home");
+startReminderTimer();
+toast("Trade opened.");
+}
+
+function openCloseModal(){
+if(!data.active)return;
+
+document.getElementById("exitPrice").value="";
+document.getElementById("closeSummary").innerHTML=
+`<p>${data.active.direction} · Quantity ${data.active.quantity}</p>
+<p>Entry price: ${Number(data.active.entry).toFixed(2)}</p>`;
+
+document.getElementById("closeOverlay").classList.add("show");
+}
+
+function closeModal(){
+document.getElementById("closeOverlay").classList.remove("show");
+}
+
+function confirmClose(){
+let t=data.active;
+let exit=Number(document.getElementById("exitPrice").value);
+
+if(!t||!Number.isFinite(exit)||exit<=0){
+toast("Enter a valid exit price.");
+return;
+}
+
+let points=t.direction==="LONG"?exit-t.entry:t.entry-exit;
+let grossUsd=points*t.quantity;
+let feesUsd=t.quantity*Number(data.settings.feePerUnitSide||0)*2;
+let netUsd=grossUsd-feesUsd;
+let result=points>0?"WIN":points<0?"LOSS":"BREAKEVEN";
+
+data.trades.push({
+...t,
+exit,
+closedAt:new Date().toISOString(),
+points,
+grossUsd,
+feesUsd,
+netUsd,
+result
+});
+
+data.active=null;
+save();
+closeModal();
+stopReminderTimer();
+renderHome();
+renderHistory();
+toast("Trade saved to journal.");
+}
+
+function renderHistory(){
+let body=document.getElementById("history");
+let empty=document.getElementById("historyEmpty");
+
+body.innerHTML=data.trades.slice().reverse().map(t=>`
+<tr>
+<td>${t.date||""}</td>
+<td>${t.direction||""}</td>
+<td>${Number(t.entry||0).toFixed(2)}</td>
+<td>${Number(t.exit||0).toFixed(2)}</td>
+<td>${Number(t.quantity||1)}</td>
+<td>${Number(t.points||0).toFixed(2)}</td>
+<td>${Number(t.grossUsd||0).toFixed(2)}</td>
+<td>${Number(t.feesUsd||0).toFixed(2)}</td>
+<td>${Number(t.netUsd||0).toFixed(2)}</td>
+<td class="${t.result==="WIN"?"green":t.result==="LOSS"?"red":""}">${t.result||""}</td>
+</tr>`).join("");
+
+empty.style.display=data.trades.length?"none":"block";
+}
+
+function saveSettings(){
+let fee=Number(document.getElementById("fee").value);
+let interval=Number(document.getElementById("reminderInterval").value);
+
+if(!Number.isFinite(fee)||fee<0){
+toast("Enter a valid broker fee.");
+return;
+}
+
+data.settings.feePerUnitSide=fee;
+data.settings.reminderInterval=[1,2,5].includes(interval)?interval:1;
+save();
+startReminderTimer();
+toast("Settings saved.");
+}
+
+function exportCSV(){
+let headers=["Date","Direction","Entry","Exit","Quantity","Points","Gross USD","Fees USD","Net USD","Result"];
+let rows=data.trades.map(t=>[
+t.date,t.direction,t.entry,t.exit,t.quantity,t.points,
+t.grossUsd,t.feesUsd,t.netUsd,t.result
+]);
+
+let csv=[headers,...rows].map(row=>
+row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")
+).join("\n");
+
+let blob=new Blob([csv],{type:"text/csv"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;
+a.download="eth-pulse-journal.csv";
+a.click();
+URL.revokeObjectURL(url);
+}
+
+function resetDaily(){
+if(!confirm("Reset today's statistics? Journal history will remain."))return;
+
+data.trades=data.trades.filter(t=>t.date!==todayKey());
+save();
+renderHome();
+renderHistory();
+toast("Today's statistics reset.");
+}
+
+function showReminder(){
+if(!data.active)return;
+
+document.getElementById("reminderOverlay").classList.add("show");
+
+if("Notification" in window && Notification.permission==="granted"){
+new Notification("ETH PULSE Reminder",{
+body:"Your trading position is still open. Review your risk."
+});
+}
+}
+
+function startReminderTimer(){
+stopReminderTimer();
+if(!data.active)return;
+
+reminderTimer=setInterval(
+showReminder,
+Number(data.settings.reminderInterval||1)*60000
+);
+}
+
+function stopReminderTimer(){
+if(reminderTimer)clearInterval(reminderTimer);
+reminderTimer=null;
+}
+
+document.getElementById("openTrade").addEventListener("click",startTrade);
+document.getElementById("confirmClose").addEventListener("click",confirmClose);
+document.getElementById("cancelClose").addEventListener("click",closeModal);
+
+document.getElementById("dismissReminder").addEventListener("click",()=>{
+document.getElementById("reminderOverlay").classList.remove("show");
+});
+
+document.getElementById("saveSettings").addEventListener("click",saveSettings);
+document.getElementById("exportCsv").addEventListener("click",exportCSV);
+document.getElementById("resetDaily").addEventListener("click",resetDaily);
+
+document.getElementById("notifyPermission").addEventListener("click",async()=>{
+if(!("Notification" in window)){
+toast("Browser notifications are not supported.");
+return;
+}
+let result=await Notification.requestPermission();
+toast("Notification permission: "+result);
+});
+
+document.getElementById("fee").value=data.settings.feePerUnitSide;
+document.getElementById("reminderInterval").value=data.settings.reminderInterval;
+
+let rules=nextRules();
+document.getElementById("sl").value=rules.sl;
+document.getElementById("tp").value=rules.tp;
+document.getElementById("suggestion").textContent=
+"Suggested rules: "+rules.sl+" point SL / "+rules.tp+" point TP.";
+
+renderHome();
+renderHistory();
+renderAlarms();
+
+if(data.active)startReminderTimer();
+</script>
+</body>
+</html>
